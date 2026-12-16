@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tableau blanc</title>
-<meta name="claude:search" content="Tableau blanc infini pour écrire, dessiner au stylo et au surligneur, poser des post-it, des formes et des flèches, construire des cartes mentales et réviser avec des fiches question-réponse qui se retournent. Grille à points sur fond papier, barre d'outils flottante, zoom et déplacement libres. Proche d'un whiteboard en ligne ou d'un carnet numérique.">
+<meta name="claude:search" content="Tableau blanc infini pour écrire, dessiner au stylo et au surligneur, poser des post-it, des formes et des flèches, construire des cartes mentales et réviser avec des fiches question-réponse qui se retournent. On y importe des images, des PDF et des textes, depuis l'ordinateur ou Google Drive et Gmail, pour les annoter. Grille à points sur fond papier, barre d'outils flottante, zoom et déplacement libres. Proche d'un whiteboard en ligne ou d'un carnet numérique.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -11,6 +11,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif}
 #board{position:fixed;inset:0;touch-action:none;background-image:radial-gradient(#cfcdc4 1.2px,transparent 1.4px);cursor:crosshair;user-select:none}
 #board.pan,#board.t-hand{cursor:grab}#board.t-select{cursor:default}#board.t-text{cursor:text}
+#board.drop{box-shadow:inset 0 0 0 4px var(--acc)}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}
 #svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}
 .it{position:absolute;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
@@ -19,12 +20,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 .text,.node{width:max-content}
 .text{font:600 24px/1.25 Kalam,cursive;padding:2px 4px;min-width:30px;max-width:600px}
 .note{width:210px;min-height:150px;padding:16px;font:20px/1.3 Kalam,cursive;box-shadow:0 6px 16px #0002;border-radius:3px}
+.note.wide{width:440px;font:15px/1.5 Inter,sans-serif}
 .node{padding:10px 20px;border-radius:999px;border:3px solid;background:#fff;font-weight:600;font-size:17px;max-width:320px;text-align:center}
 .card{width:250px;min-height:160px;border-radius:14px;border:2px solid;background:#fff;display:flex;flex-direction:column;box-shadow:0 4px 12px #0001}
 .card .hd{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 0 14px;font-size:13px;font-weight:600;opacity:.75;user-select:none}
 .card .face{flex:1;padding:12px 16px 18px;font-size:18px;text-align:center;display:grid;place-items:center}
 .card.back{background:#f3f6ff}
 .flip{font:600 13px Inter,sans-serif;border:0;background:#0000000d;border-radius:8px;padding:6px 10px;cursor:pointer;color:inherit}
+.img{user-select:none;box-shadow:0 2px 10px #0002;background:#fff}
+.img img{display:block;width:100%;height:100%;pointer-events:none}
+.rs{display:none;position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;background:var(--acc);border:3px solid #fff;cursor:nwse-resize}
+.img.sel .rs{display:block}
 .bar{position:fixed;left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:center;padding:6px;background:var(--bar);color:#fff;border-radius:14px;box-shadow:0 8px 24px #0003;overflow-x:auto;max-width:calc(100vw - 16px);z-index:2}
 #tools{top:10px}#opts{bottom:10px}
 .bar button,.bar label{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:40px;border:0;border-radius:10px;background:none;color:inherit;font:600 13px Inter,sans-serif;cursor:pointer;padding:0 8px}
@@ -37,8 +43,24 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 input[type=range]{width:80px;accent-color:var(--acc)}
 #help{position:fixed;left:12px;bottom:64px;font-size:13px;color:#6b6a64;max-width:340px;pointer-events:none}
 @media(max-width:700px){#help{display:none}}
+dialog{border:0;border-radius:16px;padding:22px;width:min(520px,calc(100vw - 24px));box-shadow:0 20px 60px #0004;color:var(--ink)}
+dialog::backdrop{background:#0005}
+dialog h2{margin:0 0 6px;font-size:20px}dialog p{margin:6px 0 14px;color:#55544f}
+.menu{display:grid;gap:8px}
+.menu button,dialog .act{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;min-height:48px;padding:10px 14px;border:1px solid #e2e0d8;border-radius:12px;background:#fff;font:600 15px Inter,sans-serif;cursor:pointer;color:inherit}
+.menu button:hover,#mlist button:hover{border-color:var(--acc);background:#f3f6ff}
+.menu small,#mlist small,#mlist span{font-weight:400;font-size:13px;color:#66655f}
+dialog label{display:grid;gap:4px;font-weight:600;font-size:14px;margin-bottom:12px}
+dialog input[type=text],dialog input[type=search]{font:16px Inter,sans-serif;padding:10px 12px;border:1px solid #cfcdc4;border-radius:10px;width:100%}
+dialog input:focus-visible,dialog button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.row button,.btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#ecebe5;font:600 14px Inter,sans-serif;cursor:pointer;color:inherit}
+.row .pri,.btn{background:var(--acc);color:#fff}
+#mlist{display:grid;gap:6px;max-height:55vh;overflow:auto;margin-top:12px}
+#mlist button{display:grid;gap:2px;text-align:left;padding:10px 12px;border:1px solid #e2e0d8;border-radius:10px;background:#fff;cursor:pointer;font:14px Inter,sans-serif;color:inherit}
+#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:var(--bar);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:5;max-width:calc(100vw - 24px)}
 </style></head><body>
-<div id="board"><div id="world"><svg id="svg"></svg></div></div>
+<div id="board"><div id="world"><div id="imgs"></div><svg id="svg"></svg></div></div>
 <nav class="bar" id="tools" aria-label="Outils"></nav>
 <div class="bar" id="opts">
   <span id="colors" style="display:flex;gap:2px"></span>
@@ -49,15 +71,50 @@ input[type=range]{width:80px;accent-color:var(--acc)}
   <button id="redo" title="Rétablir (Ctrl+Y)">Rétablir</button>
   <button id="study" title="Remettre toutes les fiches côté question">Réviser</button>
   <button id="zoom" title="Revenir à 100 %">100%</button>
+  <button id="import" title="Images, PDF, textes, Google Drive, Gmail">Importer</button>
   <button id="export" title="Enregistrer le tableau dans un fichier">Exporter</button>
-  <label title="Ouvrir un tableau exporté">Importer<input id="import" type="file" accept=".json,application/json" hidden></label>
   <button id="clear">Tout effacer</button>
 </div>
-<p id="help">Molette : zoom · Espace + glisser ou outil Main : se déplacer · Dans une carte mentale, Tab ajoute une branche, Entrée une sœur · Suppr efface la sélection</p>
+<p id="help">Molette : zoom · Espace + glisser ou outil Main : se déplacer · Glisse ou colle (Ctrl+V) une image, un PDF ou du texte · Dans une carte mentale, Tab ajoute une branche, Entrée une sœur</p>
+<input id="file" type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.json" hidden>
+
+<dialog id="imp">
+  <h2>Importer</h2>
+  <p>Les images et les PDF arrivent au centre de l'écran, prêts à être annotés.</p>
+  <div class="menu">
+    <button data-go="file">Depuis l'ordinateur<small>Images, PDF, textes (.txt, .md, .csv) ou un tableau exporté (.json)</small></button>
+    <button data-go="drive">Google Drive<small>Docs, Sheets, Slides, PDF et images</small></button>
+    <button data-go="gmail">Gmail<small>Un e-mail devient une note, ses images et PDF joints suivent</small></button>
+    <button data-go="settings">Réglages Google<small>Identifiants de ton projet Google Cloud</small></button>
+  </div>
+  <div class="row"><button onclick="this.closest('dialog').close()">Fermer</button></div>
+</dialog>
+
+<dialog id="gset">
+  <form method="dialog" id="gform">
+    <h2>Réglages Google</h2>
+    <p>Crée-les une fois dans Google Cloud (étapes dans le README du projet). Ils restent dans ce navigateur.</p>
+    <label>ID client OAuth<input id="gid" type="text" autocomplete="off" placeholder="1234567890-xxxx.apps.googleusercontent.com"></label>
+    <label>Clé API (pour choisir des fichiers Drive)<input id="gkey" type="text" autocomplete="off" placeholder="AIza…"></label>
+    <div class="row"><button value="cancel">Annuler</button><button class="pri" value="ok">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<dialog id="mail">
+  <h2>Gmail</h2>
+  <form id="mform" style="display:flex;gap:8px">
+    <input id="mq" type="search" placeholder="Rechercher : from:prof, subject:cours, has:attachment…" aria-label="Recherche Gmail">
+    <button class="btn">Chercher</button>
+  </form>
+  <div id="mlist"></div>
+  <div class="row"><button onclick="this.closest('dialog').close()">Fermer</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
 <script>
 {
-const $=s=>document.querySelector(s), board=$('#board'), world=$('#world'), svg=$('#svg');
-const KEY='whiteboard-v1', TEXTS={text:1,note:1,node:1,card:1};
+const $=s=>document.querySelector(s), board=$('#board'), world=$('#world'), svg=$('#svg'), imgs=$('#imgs');
+const DOM={text:1,note:1,node:1,card:1,img:1}, TEXTS={text:1,note:1,node:1,card:1};
 const TOOLS=[
  ['select','Sélection','V','M5 3l14 8-6 2-2 6z'],
  ['hand','Main','H','M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7c-3 0-4.5-2-6-4l-1.6-2.6a1.5 1.5 0 0 1 2.5-1.6L8 15'],
@@ -76,9 +133,19 @@ const COLORS=['#1d1d1f','#2f6bff','#e5484d','#2c9f5b','#f59f00','#8e4ec6'];
 let items=[], view={x:0,y:0,z:1}, tool='pen', color=COLORS[0], width=3, sel=null, act=null, space=false, uid=Date.now();
 const nid=()=>(uid++).toString(36), find=i=>items.find(x=>x.id===i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-try{const d=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(d?.items)){items=d.items;view=d.view||view}}catch{}
-let last=JSON.stringify(items), hist=[], fut=[];
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items,view}))}catch{}};
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000)}
+
+/* ---------- stockage : IndexedDB (le tableau + les images à part) ---------- */
+const dbp=new Promise((ok,ko)=>{try{const r=indexedDB.open('whiteboard',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}});
+dbp.catch(()=>toast('Stockage du navigateur indisponible : le tableau ne sera pas gardé. Pense à Exporter.'));
+const idb=(mode,fn)=>dbp.then(d=>new Promise((ok,ko)=>{const tx=d.transaction('kv',mode),r=fn(tx.objectStore('kv'));tx.oncomplete=()=>ok(r.result);tx.onerror=()=>ko(tx.error)}));
+const get=k=>idb('readonly',s=>s.get(k)), put=(k,v)=>idb('readwrite',s=>s.put(v,k));
+const assets=new Map(); // id -> data URL ; shortcut: les images supprimées restent en base (pour Annuler), à purger si ça grossit trop
+function store(id,url){assets.set(id,url);put('a:'+id,url).catch(e=>toast('Image non sauvegardée : '+e.message))}
+const asset=async id=>assets.get(id)??await get('a:'+id);
+let st;const save=()=>{clearTimeout(st);st=setTimeout(()=>put('board',{items,view}).catch(e=>toast('Sauvegarde impossible : '+e.message)),300)};
+
+let last='[]', hist=[], fut=[];
 function commit(){const s=JSON.stringify(items);if(s===last)return;hist.push(last);if(hist.length>300)hist.shift();last=s;fut=[];save()}
 function restore(s){last=s;items=JSON.parse(s);sel=null;render();save()}
 const undo=()=>{if(hist.length){fut.push(last);restore(hist.pop())}};
@@ -92,6 +159,8 @@ function applyView(){
   $('#zoom').textContent=Math.round(view.z*100)+'%';
 }
 const toW=e=>[+((e.clientX-view.x)/view.z).toFixed(1),+((e.clientY-view.y)/view.z).toFixed(1)];
+let drops=0; // décale chaque import pour qu'ils ne s'empilent pas
+const center=()=>{const o=(drops++%8)*36;return [Math.round((innerWidth/2-200-view.x)/view.z)+o,Math.round((innerHeight/2-150-view.y)/view.z)+o]};
 
 /* ---------- géométrie ---------- */
 function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
@@ -107,7 +176,7 @@ function hit(it,p,tol){
   if(it.t==='ellipse'){const rx=(x2-x1)/2||1,ry=(y2-y1)/2||1,r=Math.hypot((p[0]-x1-rx)/rx,(p[1]-y1-ry)/ry);return Math.abs(r-1)*Math.min(rx,ry)<tol+it.w}
   return false;
 }
-const hitSvg=p=>[...items].reverse().find(it=>!TEXTS[it.t]&&it.t!=='link'&&hit(it,p,6/view.z));
+const hitSvg=p=>[...items].reverse().find(it=>!DOM[it.t]&&it.t!=='link'&&hit(it,p,6/view.z));
 
 /* ---------- rendu SVG ---------- */
 function d(p){
@@ -117,7 +186,7 @@ function d(p){
   return s+'L'+p.at(-1).join(' ');
 }
 function shape(it){
-  const st=`stroke="${esc(it.c)}" stroke-width="${it.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+  const st=`stroke="${esc(it.c)}" stroke-width="${+it.w}" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
   if(it.t==='stroke')return `<path d="${d(it.pts)}" ${st}${it.hl?' stroke-opacity=".35"':''}/>`;
   const [x1,y1,x2,y2]=box(it);
   if(it.t==='rect')return `<rect x="${x1}" y="${y1}" width="${x2-x1}" height="${y2-y1}" rx="8" ${st}/>`;
@@ -132,30 +201,36 @@ function link(l){
   return `<path d="M${ax} ${ay}C${mx} ${ay} ${mx} ${by} ${bx} ${by}" stroke="${esc(find(l.b)?.c||'#888')}" stroke-width="3" fill="none"/>`;
 }
 function renderSvg(){
-  let s=items.map(it=>it.t==='link'?link(it):TEXTS[it.t]?'':shape(it)).join('');
+  let s=items.map(it=>it.t==='link'?link(it):DOM[it.t]?'':shape(it)).join('');
   const it=find(sel);
-  if(it&&!TEXTS[it.t]){const [x1,y1,x2,y2]=box(it),p=8+it.w/2;s+=`<rect x="${x1-p}" y="${y1-p}" width="${x2-x1+2*p}" height="${y2-y1+2*p}" fill="none" stroke="#2f6bff" stroke-dasharray="6 5" stroke-width="${1.5/view.z}"/>`}
+  if(it&&!DOM[it.t]){const [x1,y1,x2,y2]=box(it),p=8+it.w/2;s+=`<rect x="${x1-p}" y="${y1-p}" width="${x2-x1+2*p}" height="${y2-y1+2*p}" fill="none" stroke="#2f6bff" stroke-dasharray="6 5" stroke-width="${1.5/view.z}"/>`}
   svg.innerHTML=s;
 }
 
-/* ---------- éléments texte (DOM) ---------- */
+/* ---------- éléments HTML (textes, fiches, images) ---------- */
 const els=new Map(), PH={txt:'Écris ici…',q:'Question…',a:'Réponse…'};
 const editor=el=>el.classList.contains('ed')?el:el.querySelector('.ed');
 function make(it){
   const el=document.createElement('div');el.className='it '+it.t;el.dataset.id=it.id;
+  if(it.t==='img'){
+    el.innerHTML='<img alt="" draggable="false"><span class="rs" title="Redimensionner"></span>';
+    asset(it.src).then(u=>{if(u)el.firstChild.src=u}).catch(e=>toast('Image introuvable : '+e.message));
+    imgs.appendChild(el);return el; // sous le dessin, pour pouvoir annoter dessus
+  }
   if(it.t==='card')el.innerHTML='<div class="hd"><span></span><button class="flip" type="button">Retourner</button></div><div class="face ed"></div>';
   else el.classList.add('ed');
   const ed=editor(el);ed.contentEditable='plaintext-only';if(ed.contentEditable!=='plaintext-only')ed.contentEditable='true';
-  return el;
+  world.appendChild(el);return el;
 }
 function sync(){
   const live=new Set();
   for(const it of items){
-    if(!TEXTS[it.t])continue;live.add(it.id);
-    let el=els.get(it.id);if(!el){el=make(it);els.set(it.id,el);world.appendChild(el)}
+    if(!DOM[it.t])continue;live.add(it.id);
+    let el=els.get(it.id);if(!el){el=make(it);els.set(it.id,el)}
     el.style.left=it.x+'px';el.style.top=it.y+'px';el.classList.toggle('sel',sel===it.id);
+    if(it.t==='img'){el.style.width=it.w+'px';el.style.height=it.h+'px';continue}
     if(it.t==='text')el.style.color=it.c;
-    if(it.t==='note')el.style.background=it.c===COLORS[0]?'#ffe27a':`color-mix(in srgb,${it.c} 30%,#fff)`;
+    if(it.t==='note'){el.classList.toggle('wide',!!it.wide);el.style.background=it.c===COLORS[0]?'#ffe27a':`color-mix(in srgb,${it.c} 30%,#fff)`}
     if(it.t==='node'||it.t==='card')el.style.borderColor=it.c;
     const f=it.t==='card'?(it.flip?'a':'q'):'txt',ed=editor(el);
     if(it.t==='card'){el.classList.toggle('back',!!it.flip);el.querySelector('.hd span').textContent=it.flip?'Réponse':'Question'}
@@ -165,7 +240,7 @@ function sync(){
   for(const [k,el] of els)if(!live.has(k)){el.remove();els.delete(k)}
 }
 function render(){sync();renderSvg();document.querySelectorAll('#tools button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tool));board.className='t-'+tool}
-function edit(id){const ed=editor(els.get(id));ed.focus();const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+function edit(id){const ed=editor(els.get(id));if(!ed)return;ed.focus();const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r)}
 function remove(id){items=items.filter(i=>i.id!==id&&i.a!==id&&i.b!==id);if(sel===id)sel=null}
 
 world.addEventListener('input',e=>{
@@ -200,6 +275,7 @@ board.addEventListener('pointerdown',e=>{
   e.preventDefault();document.activeElement?.closest?.('.ed')&&document.activeElement.blur();
   board.setPointerCapture(e.pointerId);
   const p=toW(e),el=e.target.closest('.it'),moveTool=tool==='select'||TEXTS[tool];
+  if(e.target.classList.contains('rs')){const it=find(el.dataset.id);act={k:'resize',it,sx:e.clientX,w:it.w,h:it.h};return}
   if(e.button===1||space||tool==='hand'||(tool==='select'&&!el&&!hitSvg(p))){
     sel=null;render();board.classList.add('pan');act={k:'pan',sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};return;
   }
@@ -226,6 +302,7 @@ board.addEventListener('pointermove',e=>{
   if(!act)return;const p=toW(e);
   if(act.k==='pan'){view.x=act.vx+e.clientX-act.sx;view.y=act.vy+e.clientY-act.sy;applyView()}
   else if(act.k==='erase')erase(e);
+  else if(act.k==='resize'){act.it.w=Math.round(Math.max(40,act.w+(e.clientX-act.sx)/view.z));act.it.h=Math.round(act.it.w*act.h/act.w);render()}
   else if(act.k==='draw'){const q=act.it.pts.at(-1);if(Math.hypot(p[0]-q[0],p[1]-q[1])*view.z>1.5){act.it.pts.push(p);act.path.innerHTML=shape(act.it)}}
   else if(act.k==='shape'){act.it.x2=p[0];act.it.y2=p[1];renderSvg()}
   else if(act.k==='move'){
@@ -246,7 +323,7 @@ const end=()=>{
 };
 board.addEventListener('pointerup',end);board.addEventListener('pointercancel',end);
 function erase(e){
-  const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.it'),it=el?find(el.dataset.id):hitSvg(toW(e));
+  const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.it'),it=hitSvg(toW(e))||(el&&find(el.dataset.id));
   if(it){remove(it.id);render()}
 }
 board.addEventListener('wheel',e=>{
@@ -255,7 +332,7 @@ board.addEventListener('wheel',e=>{
 },{passive:false});
 
 /* ---------- clavier ---------- */
-const typing=()=>document.activeElement?.closest?.('.ed,input');
+const typing=()=>document.activeElement?.closest?.('.ed,input,dialog');
 addEventListener('keydown',e=>{
   if(typing())return;
   const k=e.key.toLowerCase();
@@ -269,6 +346,156 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{if(e.key===' '){space=false;board.classList.remove('pan')}});
 
+/* ---------- import : images, PDF, textes, tableaux ---------- */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const loadScript=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('chargement impossible de '+new URL(src).host));document.head.append(s)});
+function addCanvas(c,p,maxW){
+  const id=nid(),w=Math.min(maxW,c.width);store(id,c.toDataURL('image/webp',.85));
+  const it={id:nid(),t:'img',x:p[0],y:p[1],w,h:Math.round(w*c.height/c.width),src:id};items.push(it);return it.x+it.w+30;
+}
+async function addImage(b,p){
+  const bmp=await createImageBitmap(b),s=Math.min(1,1600/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');
+  c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  return addCanvas(c,p,480);
+}
+async function addPdf(b,p){
+  if(!window.pdfjsLib){await loadScript(PDFJS+'pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js'}
+  const doc=await pdfjsLib.getDocument({data:await b.arrayBuffer()}).promise,n=Math.min(doc.numPages,40);let x=p[0];
+  for(let i=1;i<=n;i++){
+    toast(`PDF : page ${i} sur ${n}…`);
+    const pg=await doc.getPage(i),vp=pg.getViewport({scale:1.6}),c=document.createElement('canvas');
+    c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    x=addCanvas(c,[x,p[1]],560);render();
+  }
+  if(doc.numPages>n)toast(`Seules les ${n} premières pages sur ${doc.numPages} ont été importées.`);
+  return x;
+}
+function addText(txt,p,title){
+  let t=(title?title+'\n\n':'')+String(txt).trim();if(t.length>6000)t=t.slice(0,6000)+'…';
+  items.push({id:nid(),t:'note',wide:true,x:p[0],y:p[1],c:color,txt:t});return p[0]+470;
+}
+async function loadBoard(d){
+  if(!Array.isArray(d?.items)||!d.items.every(i=>i&&typeof i.id==='string'&&typeof i.t==='string'))throw new Error('ce fichier n’est pas un tableau exporté');
+  for(const [k,v] of Object.entries(d.assets||{}))if(typeof v==='string'&&v.startsWith('data:image/'))store(k,v);
+  items=d.items;view=d.view||view;sel=null;applyView();
+}
+async function addBlob(b,name,p){
+  const t=b.type||'',n=(name||'').toLowerCase();
+  if(n.endsWith('.json')||t==='application/json'){await loadBoard(JSON.parse(await b.text()));return p[0]}
+  if(t==='application/pdf'||n.endsWith('.pdf'))return addPdf(b,p);
+  if(t.startsWith('image/'))return addImage(b,p);
+  if(t.startsWith('text/')||/\.(md|txt|csv)$/.test(n))return addText(await b.text(),p,name);
+  throw new Error('type de fichier non pris en charge');
+}
+// list : des {blob,name} ou des fonctions async qui en renvoient un (fichiers Drive / Gmail)
+async function importAll(list,p=center()){
+  let x=p[0],ok=0;
+  for(const f of list){
+    let name='';
+    try{const {blob,name:n}=typeof f==='function'?await f():f;name=n;x=await addBlob(blob,n,[x,p[1]]);ok++;render()}
+    catch(e){toast(`${name?'« '+name+' » : ':''}${e.message}`)}
+  }
+  if(ok){commit();render();if(ok===list.length)toast(ok>1?`${ok} éléments importés.`:'Importé.')}
+}
+$('#file').onchange=e=>{const fs=[...e.target.files];e.target.value='';importAll(fs.map(f=>({blob:f,name:f.name})))};
+addEventListener('dragover',e=>{e.preventDefault();board.classList.add('drop')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)board.classList.remove('drop')});
+addEventListener('drop',e=>{e.preventDefault();board.classList.remove('drop');const fs=[...e.dataTransfer.files];
+  if(fs.length)importAll(fs.map(f=>({blob:f,name:f.name})),toW(e));
+  else{const t=e.dataTransfer.getData('text');if(t.trim()){addText(t,toW(e));commit();render()}}});
+addEventListener('paste',e=>{
+  if(typing())return;const fs=[...e.clipboardData.files];
+  if(fs.length){e.preventDefault();importAll(fs.map(f=>({blob:f,name:f.name})))}
+  else{const t=e.clipboardData.getData('text');if(t.trim()){e.preventDefault();addText(t,center());commit();render()}}
+});
+
+/* ---------- Google : Drive et Gmail ---------- */
+let G={};try{G=JSON.parse(localStorage.getItem('wb-google'))||{}}catch{}
+const GIS='https://accounts.google.com/gsi/client', GAPI='https://apis.google.com/js/api.js';
+const DRIVE='https://www.googleapis.com/auth/drive.file', MAIL='https://www.googleapis.com/auth/gmail.readonly', GM='https://gmail.googleapis.com/gmail/v1/users/me/';
+const tokens={}; // en mémoire seulement : jamais écrits sur le disque
+const web=/^https?:$/.test(location.protocol);
+if(G.id&&web)loadScript(GIS).catch(()=>{}); // préchargé : la fenêtre de connexion doit s'ouvrir dans le clic
+function gReady(){
+  if(!G.id){openSettings();return false}
+  if(!web){toast('Google ne marche pas sur un fichier ouvert en double-clic : ouvre le tableau via http://localhost ou GitHub Pages (voir README).');return false}
+  if(!window.google?.accounts){loadScript(GIS).then(()=>toast('Connexion Google prête, reclique.'),e=>toast('Google : '+e.message));return false}
+  return true;
+}
+function gToken(scope){return new Promise((ok,ko)=>{
+  const t=tokens[scope];if(t&&t.exp>Date.now())return ok(t.v);
+  google.accounts.oauth2.initTokenClient({client_id:G.id,scope,
+    callback:r=>{if(r.error)return ko(new Error(r.error_description||r.error));tokens[scope]={v:r.access_token,exp:Date.now()+(r.expires_in-60)*1000};ok(r.access_token)},
+    error_callback:e=>ko(new Error(e.type==='popup_closed'?'connexion annulée':'connexion Google impossible ('+e.type+')'))}).requestAccessToken();
+})}
+async function gFetch(url,scope,as='json'){
+  const r=await fetch(url,{headers:{Authorization:'Bearer '+await gToken(scope)}});
+  if(r.status===401)delete tokens[scope];
+  if(!r.ok)throw new Error(`Google a refusé (${r.status})`);
+  return r[as]();
+}
+function openSettings(){$('#gid').value=G.id||'';$('#gkey').value=G.key||'';$('#gset').showModal()}
+$('#gset').addEventListener('close',()=>{
+  if($('#gset').returnValue!=='ok')return;
+  G={id:$('#gid').value.trim(),key:$('#gkey').value.trim()};
+  try{localStorage.setItem('wb-google',JSON.stringify(G))}catch{toast('Réglages non gardés : stockage indisponible.')}
+  if(G.id&&web)loadScript(GIS).catch(e=>toast('Google : '+e.message));
+});
+
+const EXPORT={'application/vnd.google-apps.document':['text/plain','.txt'],'application/vnd.google-apps.spreadsheet':['text/csv','.csv'],'application/vnd.google-apps.presentation':['application/pdf','.pdf'],'application/vnd.google-apps.drawing':['image/png','.png']};
+async function openDrive(){
+  if(!gReady())return;if(!G.key){toast('Ajoute la clé API dans les réglages Google.');openSettings();return}
+  try{
+    const t=await gToken(DRIVE);
+    if(!window.gapi)await loadScript(GAPI);await new Promise(r=>gapi.load('picker',r));
+    new google.picker.PickerBuilder().addView(new google.picker.DocsView().setIncludeFolders(true))
+      .enableFeature(google.picker.Feature.MULTISELECT_ENABLED).setOAuthToken(t).setDeveloperKey(G.key)
+      .setAppId(G.id.split('-')[0]).setLocale('fr')
+      .setCallback(d=>{if(d.action===google.picker.Action.PICKED)importAll(d.docs.map(f=>async()=>{
+        const ex=EXPORT[f.mimeType],u='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(f.id)+(ex?'/export?mimeType='+encodeURIComponent(ex[0]):'?alt=media');
+        const b=await gFetch(u,DRIVE,'blob');return {blob:ex?new Blob([b],{type:ex[0]}):b,name:f.name+(ex?ex[1]:'')};
+      }))}).build().setVisible(true);
+  }catch(e){toast('Drive : '+e.message)}
+}
+
+const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const b64txt=s=>new TextDecoder().decode(b64(s));
+const flat=p=>[p,...(p.parts||[]).flatMap(flat)];
+const hdr=m=>Object.fromEntries((m.payload?.headers||[]).map(h=>[h.name,h.value]));
+function unhtml(s){ // texte d'un e-mail HTML : DOMParser n'exécute rien
+  const doc=new DOMParser().parseFromString(s.replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)\b[^>]*>/gi,'$&\n'),'text/html');
+  doc.querySelectorAll('style,script,head').forEach(x=>x.remove());
+  return (doc.body?.textContent||'').replace(/[ \t ]+/g,' ').replace(/\n\s*\n\s*/g,'\n\n').trim();
+}
+function openGmail(){if(!gReady())return;$('#mail').showModal();searchMail()}
+async function searchMail(){
+  const list=$('#mlist');list.textContent='Chargement…';
+  try{
+    const r=await gFetch(GM+'messages?maxResults=15&q='+encodeURIComponent($('#mq').value),MAIL);
+    const ms=await Promise.all((r.messages||[]).map(m=>gFetch(GM+`messages/${m.id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From`,MAIL)));
+    if(!ms.length){list.textContent='Aucun e-mail trouvé.';return}
+    list.replaceChildren(...ms.map(m=>{
+      const h=hdr(m),b=document.createElement('button');b.type='button';b.dataset.id=m.id;b.innerHTML='<b></b><span></span><small></small>';
+      b.children[0].textContent=h.Subject||'(sans objet)';b.children[1].textContent=h.From||'';b.children[2].textContent=unhtml(m.snippet||'');return b;
+    }));
+  }catch(e){list.textContent='Gmail : '+e.message}
+}
+$('#mform').onsubmit=e=>{e.preventDefault();searchMail()};
+$('#mlist').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  try{
+    const m=await gFetch(GM+'messages/'+encodeURIComponent(b.dataset.id)+'?format=full',MAIL),h=hdr(m),parts=flat(m.payload||{});
+    const plain=parts.find(p=>p.mimeType==='text/plain'&&!p.filename&&p.body?.data),html=parts.find(p=>p.mimeType==='text/html'&&!p.filename&&p.body?.data);
+    const body=plain?b64txt(plain.body.data):html?unhtml(b64txt(html.body.data)):unhtml(m.snippet||'');
+    const atts=parts.filter(p=>p.filename&&p.body?.attachmentId&&/^(image\/|application\/pdf$)/.test(p.mimeType));
+    $('#mail').close();
+    importAll([
+      {blob:new Blob([`De : ${h.From||''}\nLe : ${h.Date||''}\n\n${body}`],{type:'text/plain'}),name:h.Subject||'(sans objet)'},
+      ...atts.map(p=>async()=>{const a=await gFetch(GM+`messages/${m.id}/attachments/${p.body.attachmentId}`,MAIL);return {blob:new Blob([b64(a.data)],{type:p.mimeType}),name:p.filename}})
+    ]);
+  }catch(e){toast('Gmail : '+e.message)}
+};
+
 /* ---------- barres ---------- */
 $('#tools').innerHTML=TOOLS.map(([t,l,k,p])=>`<button data-t="${t}" title="${l} (${k})" aria-label="${l}"><svg viewBox="0 0 24 24"><path d="${p}"/></svg></button>`).join('');
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(b){tool=b.dataset.t;sel=null;render()}});
@@ -276,21 +503,22 @@ const drawColors=()=>$('#colors').innerHTML=COLORS.map(c=>`<button class="swb" d
 drawColors();
 $('#colors').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;color=b.dataset.c;drawColors();
-  const it=find(sel);if(it){it.c=color;commit();render()}
+  const it=find(sel);if(it&&it.t!=='img'){it.c=color;commit();render()}
 });
-$('#width').addEventListener('input',e=>{width=+e.target.value;const it=find(sel);if(it&&'w' in it){it.w=it.hl?width*5:width;renderSvg()}});
+$('#width').addEventListener('input',e=>{width=+e.target.value;const it=find(sel);if(it&&'w' in it&&it.t!=='img'){it.w=it.hl?width*5:width;renderSvg()}});
 $('#width').addEventListener('change',commit);
 $('#undo').onclick=undo;$('#redo').onclick=redo;
 $('#study').onclick=()=>{items.forEach(i=>{if(i.t==='card')i.flip=false});commit();render()};
 $('#zoom').onclick=()=>{view={x:0,y:0,z:1};applyView();renderSvg();save()};
-$('#export').onclick=()=>{
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({items,view})],{type:'application/json'}));
+$('#import').onclick=()=>$('#imp').showModal();
+$('#imp').addEventListener('click',e=>{
+  const go=e.target.closest('[data-go]')?.dataset.go;if(!go)return;$('#imp').close();
+  ({file:()=>$('#file').click(),drive:openDrive,gmail:openGmail,settings:openSettings})[go]();
+});
+$('#export').onclick=async()=>{
+  const used={};for(const i of items)if(i.t==='img'&&!used[i.src])used[i.src]=await asset(i.src).catch(()=>null);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({items,view,assets:used})],{type:'application/json'}));
   a.download='tableau-'+new Date().toLocaleDateString('fr-CA')+'.json';a.click();
-};
-$('#import').onchange=async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.items))throw 0;items=d.items;view=d.view||view;sel=null;commit();render();applyView()}
-  catch{alert('Ce fichier n’est pas un tableau exporté.')}
 };
 let armed=0;
 $('#clear').onclick=e=>{
@@ -298,7 +526,14 @@ $('#clear').onclick=e=>{
   clearTimeout(armed);armed=0;e.target.textContent='Tout effacer';items=[];sel=null;commit();render();
 };
 
-const boot=d=>{if(Array.isArray(d?.items)){items=d.items;view=d.view||view;last=JSON.stringify(items)}applyView();render()};
+async function boot(d){
+  if(!Array.isArray(d?.items)){
+    d=await get('board').catch(()=>null);
+    if(!d)try{d=JSON.parse(localStorage.getItem('whiteboard-v1'));if(d)save()}catch{} // reprise des tableaux de la v1
+  }
+  if(Array.isArray(d?.items)){items=d.items;view=d.view||view}
+  last=JSON.stringify(items);applyView();render();
+}
 const h=window.claude?.hot;h?.snapshot?.(()=>({items,view}));
 h?.ready?h.ready(boot):boot(h?.data);
 document.fonts?.ready.then(renderSvg); // les liens dépendent de la taille des nœuds
